@@ -1,10 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, BadgeCheck, Loader2, MapPin, Store, Wallet } from "lucide-react";
 import { InputField, SelectField, UploadBox } from "./kyc/kyc-fields";
 import { useFetchOptions } from "./kyc/use-fetch-options";
+
+const STORAGE_KEY = "mypeken_kyc_submission";
+
+const subscribeStorage = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
+
+const getStorageSnapshot = () => window.sessionStorage.getItem(STORAGE_KEY) ?? "";
+const getServerSnapshot = () => "";
+
+function parseDraft(raw: string): Partial<KycFormData> {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Partial<KycFormData>;
+  } catch {
+    return {};
+  }
+}
 
 interface KycFormData {
   namaToko: string;
@@ -40,8 +59,8 @@ const EMPTY_FILES: Record<UploadKey, FileEntry> = {
 
 const FIELD_ORDER: Array<{ key: FieldKey; id: string }> = [
   { key: "namaToko", id: "nama-toko" }, { key: "nomorTelepon", id: "nomor-telepon" },
-  { key: "deskripsiToko", id: "deskripsi-toko" }, { key: "logoToko", id: "logo-toko" },
-  { key: "nik", id: "nik" }, { key: "fotoKtp", id: "foto-ktp" }, { key: "selfieKtp", id: "selfie-ktp" },
+  { key: "deskripsiToko", id: "deskripsi-toko" }, { key: "logoToko", id: "logo-toko-btn" },
+  { key: "nik", id: "nik" }, { key: "fotoKtp", id: "foto-ktp-btn" }, { key: "selfieKtp", id: "selfie-ktp-btn" },
   { key: "bank", id: "pilih-bank" }, { key: "nomorRekening", id: "nomor-rekening" },
   { key: "namaPemilik", id: "nama-pemilik" }, { key: "kabupaten", id: "kabupaten" },
   { key: "alamatLengkap", id: "alamat-toko" },
@@ -52,10 +71,12 @@ const subcardCls = "flex flex-col gap-3 rounded-xl border border-mypeken-light-g
 const resetBtnCls = "cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-mypeken-brand max-[479px]:w-full";
 const submitBtnCls = "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#088218] px-5 py-2 text-sm font-semibold text-white transition-colors motion-reduce:transition-none hover:bg-[#066d14] focus-visible:outline-2 focus-visible:outline-mypeken-brand disabled:cursor-not-allowed disabled:opacity-65 max-[479px]:w-full";
 
+const PHONE_RE = /^(\+62|62|0)8[1-9][0-9]{7,11}$/;
+
 function validateKyc(data: KycFormData, files: Record<UploadKey, FileEntry>) {
   const errs: Partial<Record<FieldKey, string>> = {};
   if (data.namaToko.trim().length < 3) errs.namaToko = "Nama toko minimal 3 karakter.";
-  if (!/^(\+62|62|0)8[1-9][0-9]{7,11}$/.test(data.nomorTelepon.trim()))
+  if (!PHONE_RE.test(data.nomorTelepon.trim()))
     errs.nomorTelepon = "Masukkan nomor HP aktif Indonesia (contoh: 081234567890).";
   if (data.deskripsiToko.trim().length < 10) errs.deskripsiToko = "Deskripsi singkat minimal 10 karakter.";
   if (!files.logoToko.file) errs.logoToko = "Foto/logo toko wajib diunggah.";
@@ -63,8 +84,8 @@ function validateKyc(data: KycFormData, files: Record<UploadKey, FileEntry>) {
   if (!files.fotoKtp.file) errs.fotoKtp = "Foto KTP wajib diunggah.";
   if (!files.selfieKtp.file) errs.selfieKtp = "Foto selfie dengan KTP wajib diunggah.";
   if (!data.bank) errs.bank = "Silakan pilih bank pencairan.";
-  if (!/^\d{8,20}$/.test(data.nomorRekening)) errs.nomorRekening = "Nomor rekening harus 8–20 digit angka.";
-  if (data.namaPemilik.trim().length < 3) errs.namaPemilik = "Nama pemilik rekening wajib diisi.";
+  if (!/^\d{8,20}$/.test(data.nomorRekening)) errs.nomorRekening = "Nomor rekening harus 8-20 digit angka.";
+  if (data.namaPemilik.trim().length < 3) errs.namaPemilik = "Nama pemilik rekening minimal 3 karakter.";
   if (!data.kabupaten) errs.kabupaten = "Silakan pilih kabupaten/kota di Bali.";
   if (data.alamatLengkap.trim().length < 10) errs.alamatLengkap = "Alamat lengkap toko minimal 10 karakter.";
   return errs;
@@ -72,7 +93,23 @@ function validateKyc(data: KycFormData, files: Record<UploadKey, FileEntry>) {
 
 export function KycRegistrationForm() {
   const router = useRouter();
-  const [form, setForm] = useState<KycFormData>(INITIAL_FORM);
+  const rawSaved = useSyncExternalStore(subscribeStorage, getStorageSnapshot, getServerSnapshot);
+  const savedDraft = parseDraft(rawSaved);
+  const [draftEdits, setDraftEdits] = useState<Partial<KycFormData>>({});
+
+  const form: KycFormData = {
+    namaToko: draftEdits.namaToko ?? savedDraft.namaToko ?? INITIAL_FORM.namaToko,
+    nomorTelepon: draftEdits.nomorTelepon ?? savedDraft.nomorTelepon ?? INITIAL_FORM.nomorTelepon,
+    deskripsiToko: draftEdits.deskripsiToko ?? savedDraft.deskripsiToko ?? INITIAL_FORM.deskripsiToko,
+    nik: draftEdits.nik ?? savedDraft.nik ?? INITIAL_FORM.nik,
+    bank: draftEdits.bank ?? savedDraft.bank ?? INITIAL_FORM.bank,
+    nomorRekening: draftEdits.nomorRekening ?? savedDraft.nomorRekening ?? INITIAL_FORM.nomorRekening,
+    namaPemilik: draftEdits.namaPemilik ?? savedDraft.namaPemilik ?? INITIAL_FORM.namaPemilik,
+    provinsi: INITIAL_FORM.provinsi,
+    kabupaten: draftEdits.kabupaten ?? savedDraft.kabupaten ?? INITIAL_FORM.kabupaten,
+    alamatLengkap: draftEdits.alamatLengkap ?? savedDraft.alamatLengkap ?? INITIAL_FORM.alamatLengkap,
+  };
+
   const [files, setFiles] = useState<Record<UploadKey, FileEntry>>(EMPTY_FILES);
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [formAlert, setFormAlert] = useState<string | null>(null);
@@ -86,14 +123,33 @@ export function KycRegistrationForm() {
   const kabupatenOpts = useFetchOptions("/data/kabupaten.json", "kabupaten");
 
   useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        if (parsed.submitted) {
+          sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, submitted: false }));
+          window.dispatchEvent(new Event("storage"));
+        }
+      }
+    } catch {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
     const active = previewsRef.current;
     return () => Object.values(active).forEach((url) => url && URL.revokeObjectURL(url));
   }, []);
 
   function updateField<K extends keyof KycFormData>(key: K, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setDraftEdits((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
     if (formAlert) setFormAlert(null);
+  }
+
+  function handleBlur<K extends keyof KycFormData>(key: K) {
+    const isSelect = key === "bank" || key === "kabupaten";
+    if (!isSelect && !form[key].trim()) return;
+    const fieldErr = validateKyc(form, files)[key];
+    setErrors((prev) => ({ ...prev, [key]: fieldErr }));
   }
 
   function handleFileSelect(key: UploadKey, file: File) {
@@ -116,10 +172,12 @@ export function KycRegistrationForm() {
   function handleReset() {
     Object.values(previewsRef.current).forEach((url) => url && URL.revokeObjectURL(url));
     previewsRef.current = { logoToko: null, fotoKtp: null, selfieKtp: null };
-    setForm(INITIAL_FORM);
+    setDraftEdits({});
     setFiles(EMPTY_FILES);
     setErrors({});
     setFormAlert(null);
+    sessionStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event("storage"));
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -138,10 +196,20 @@ export function KycRegistrationForm() {
     setIsSubmitting(true);
     setFormAlert(null);
     try {
+      await new Promise((resolve) => setTimeout(resolve, 600));
       sessionStorage.setItem(
-        "mypeken_kyc_submission",
-        JSON.stringify({ namaToko: form.namaToko.trim(), namaPemilik: form.namaPemilik.trim() })
+        STORAGE_KEY,
+        JSON.stringify({
+          ...form,
+          submitted: true,
+          namaToko: form.namaToko.trim(),
+          nomorTelepon: form.nomorTelepon.trim(),
+          deskripsiToko: form.deskripsiToko.trim(),
+          namaPemilik: form.namaPemilik.trim(),
+          alamatLengkap: form.alamatLengkap.trim(),
+        })
       );
+      window.dispatchEvent(new Event("storage"));
       router.push("/seller/kyc/verification");
     } catch {
       setIsSubmitting(false);
@@ -151,6 +219,14 @@ export function KycRegistrationForm() {
 
   return (
     <section aria-labelledby="kyc-heading" className="flex flex-col gap-5">
+      <style>{`
+        [data-slot="sidebar-wrapper"]:has(#kyc-heading) > [data-slot="sidebar"] {
+          display: none !important;
+        }
+        [data-slot="sidebar-wrapper"]:has(#kyc-heading) {
+          min-height: 0 !important;
+        }
+      `}</style>
       <h1 id="kyc-heading" className="text-xl font-semibold text-neutral-900 sm:text-2xl">
         Pendaftaran Profil &amp; KYC Toko
       </h1>
@@ -175,16 +251,22 @@ export function KycRegistrationForm() {
               <h2 id="profil-toko-title" className="text-base font-semibold text-neutral-900">Profil Toko</h2>
             </header>
 
-            <InputField id="nama-toko" name="namaToko" label="Nama Toko" required value={form.namaToko}
-              onChange={(v) => updateField("namaToko", v)} placeholder="Masukkan nama toko" error={errors.namaToko} />
+            <InputField id="nama-toko" name="namaToko" label="Nama Toko" required maxLength={50}
+              counter={`${form.namaToko.length}/50 karakter`} counterValid={form.namaToko.trim().length >= 3}
+              value={form.namaToko} onChange={(v) => updateField("namaToko", v)} onBlur={() => handleBlur("namaToko")}
+              placeholder="Masukkan nama toko" error={errors.namaToko} />
 
             <InputField id="nomor-telepon" name="nomorTelepon" type="tel" inputMode="tel" label="Nomor Telepon Toko"
-              required value={form.nomorTelepon} onChange={(v) => updateField("nomorTelepon", v.replace(/[^\d+]/g, "").slice(0, 15))}
-              placeholder="Contoh: 081234567890" hint="Gunakan nomor telepon aktif untuk menerima verifikasi & pesanan pembeli"
-              error={errors.nomorTelepon} />
+              required maxLength={15} counter={`${form.nomorTelepon.length} digit`}
+              counterValid={PHONE_RE.test(form.nomorTelepon.trim())} value={form.nomorTelepon}
+              onChange={(v) => updateField("nomorTelepon", v.replace(/[^\d+]/g, "").slice(0, 15))}
+              onBlur={() => handleBlur("nomorTelepon")} placeholder="Contoh: 081234567890"
+              hint="Gunakan nomor telepon aktif untuk menerima verifikasi & pesanan pembeli" error={errors.nomorTelepon} />
 
             <InputField id="deskripsi-toko" name="deskripsiToko" label="Deskripsi Singkat Toko" required multiline rows={4}
-              value={form.deskripsiToko} onChange={(v) => updateField("deskripsiToko", v)}
+              maxLength={300} counter={`${form.deskripsiToko.length}/300 karakter`}
+              counterValid={form.deskripsiToko.trim().length >= 10} value={form.deskripsiToko}
+              onChange={(v) => updateField("deskripsiToko", v)} onBlur={() => handleBlur("deskripsiToko")}
               placeholder="Ceritakan produk unggulan atau ciri khas toko Anda" error={errors.deskripsiToko} />
 
             <UploadBox id="logo-toko" label="Upload Foto/Logo Toko" hint="Upload Foto" variant="large" required
@@ -202,9 +284,9 @@ export function KycRegistrationForm() {
             </header>
 
             <InputField id="nik" name="nik" label="NIK (Nomor KTP)" required inputMode="numeric" maxLength={16}
-              counter={`${form.nik.length}/16 digit`} value={form.nik}
+              counter={`${form.nik.length}/16 digit`} counterValid={/^\d{16}$/.test(form.nik)} value={form.nik}
               onChange={(v) => updateField("nik", v.replace(/\D/g, "").slice(0, 16))}
-              placeholder="Masukkan 16 digit NIK" error={errors.nik} />
+              onBlur={() => handleBlur("nik")} placeholder="Masukkan 16 digit NIK" error={errors.nik} />
 
             <div className="grid grid-cols-2 gap-3 max-[479px]:grid-cols-1 md:gap-4">
               <UploadBox id="foto-ktp" label="Foto KTP" hint="Scan/Foto Asli" required
@@ -225,12 +307,16 @@ export function KycRegistrationForm() {
               <div className={subcardCls}>
                 <SelectField id="pilih-bank" name="bank" label="Bank Pencairan" placeholder="Pilih Bank" required hideLabel
                   value={form.bank} options={bankOpts.data} loading={bankOpts.isLoading} fetchError={bankOpts.error}
-                  onRetry={bankOpts.retry} onChange={(v) => updateField("bank", v)} error={errors.bank} />
+                  onRetry={bankOpts.retry} onChange={(v) => updateField("bank", v)} onBlur={() => handleBlur("bank")} error={errors.bank} />
                 <InputField id="nomor-rekening" name="nomorRekening" label="Nomor Rekening" required hideLabel
-                  inputMode="numeric" maxLength={20} placeholder="Nomor Rekening" value={form.nomorRekening}
+                  inputMode="numeric" maxLength={20} counter={`${form.nomorRekening.length}/20 digit (min. 8)`}
+                  counterValid={/^\d{8,20}$/.test(form.nomorRekening)} placeholder="Nomor Rekening"
+                  value={form.nomorRekening} onBlur={() => handleBlur("nomorRekening")}
                   onChange={(v) => updateField("nomorRekening", v.replace(/\D/g, "").slice(0, 20))} error={errors.nomorRekening} />
-                <InputField id="nama-pemilik" name="namaPemilik" label="Nama Pemilik" required hideLabel
-                  placeholder="Nama Pemilik" value={form.namaPemilik}
+                <InputField id="nama-pemilik" name="namaPemilik" label="Nama Pemilik" required hideLabel maxLength={60}
+                  counter={`${form.namaPemilik.length}/60 karakter (min. 3)`}
+                  counterValid={form.namaPemilik.trim().length >= 3}
+                  placeholder="Nama Pemilik" value={form.namaPemilik} onBlur={() => handleBlur("namaPemilik")}
                   onChange={(v) => updateField("namaPemilik", v)} error={errors.namaPemilik} />
               </div>
             </fieldset>
@@ -245,10 +331,12 @@ export function KycRegistrationForm() {
                 <SelectField id="kabupaten" name="kabupaten" label="Kabupaten" placeholder="Kabupaten" required hideLabel
                   value={form.kabupaten} options={kabupatenOpts.data} loading={kabupatenOpts.isLoading}
                   fetchError={kabupatenOpts.error} onRetry={kabupatenOpts.retry}
-                  onChange={(v) => updateField("kabupaten", v)} error={errors.kabupaten} />
+                  onChange={(v) => updateField("kabupaten", v)} onBlur={() => handleBlur("kabupaten")} error={errors.kabupaten} />
                 <InputField id="alamat-toko" name="alamatLengkap" label="Alamat Lengkap Toko" required hideLabel multiline rows={3}
+                  maxLength={250} counter={`${form.alamatLengkap.length}/250 karakter`}
+                  counterValid={form.alamatLengkap.trim().length >= 10}
                   placeholder="Alamat Lengkap Toko (Jalan, Banjar, dll)" value={form.alamatLengkap}
-                  onChange={(v) => updateField("alamatLengkap", v)} error={errors.alamatLengkap} />
+                  onBlur={() => handleBlur("alamatLengkap")} onChange={(v) => updateField("alamatLengkap", v)} error={errors.alamatLengkap} />
               </div>
             </fieldset>
           </section>
