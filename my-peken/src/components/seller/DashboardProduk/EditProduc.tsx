@@ -158,7 +158,7 @@ export default function EditProduc({ productId }: EditProducProps) {
         return <p className="p-4 text-mypeken-highligh">Produk tidak ditemukan.</p>;
     }
 
-    const idrPreview = formData.price < 1000 ? Math.round(formData.price * 18000) : Math.round(formData.price);
+    const idrPreview = formData.price < 1000 ? Math.round(formData.price * 1000) : Math.round(formData.price);
 
     return (
         <div className="bg-mypeken-white border border-mypeken-light-gray rounded-xl p-5 shadow-sm max-w-3xl">

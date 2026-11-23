@@ -1,10 +1,10 @@
 interface FormatRupiahProps {
     nilai: number;
-    prefix?: string; // contoh: "+ " atau "- "
+    prefix?: string; //  "+ " atau "- "
     className?: string;
 }
 
-// fungsi helper bila butuh hasil berupa string (misal untuk console.log / alert)
+// fungsi helper bila butuh hasil berupa string
 export function formatRupiah(angka: number): string {
     return new Intl.NumberFormat("id-ID", {
         style: "currency",
