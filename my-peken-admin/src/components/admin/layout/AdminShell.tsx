@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAdminAuth } from "@/context/AdminAuthContext";
 import AdminHeader from "./AdminHeader";
 import AdminSidebar from "./AdminSidebar";
 
@@ -29,20 +31,44 @@ export default function AdminShell({
   onClickNotif,
   children,
 }: AdminShellProps) {
+  const router = useRouter();
+  const { adminEmail, isLoggedIn, ready, logout } = useAdminAuth();
   const [openMobile, setOpenMobile] = useState(false);
+
+  useEffect(() => {
+    if (ready && !isLoggedIn) {
+      router.replace("/login");
+    }
+  }, [ready, isLoggedIn, router]);
+
+  const handleLogout = () => {
+    logout();
+    router.replace("/login");
+  };
+
+  if (!ready || !isLoggedIn) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-off-white text-sm text-mypeken-gray">
+        Memuat panel admin...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-off-white">
       <AdminSidebar
         openMobile={openMobile}
         onCloseMobile={() => setOpenMobile(false)}
+        adminEmail={adminEmail}
         badgeKyc={badgeKyc}
         badgeKonflik={badgeKonflik}
+        onLogout={handleLogout}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
         <AdminHeader
           breadcrumb={breadcrumb}
+          adminEmail={adminEmail}
           totalNotif={badgeKyc + badgeKonflik}
           searchValue={searchValue}
           searchPlaceholder={searchPlaceholder}
