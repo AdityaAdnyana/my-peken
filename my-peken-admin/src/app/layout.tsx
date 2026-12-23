@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { AdminAuthProvider } from "@/context/AdminAuthContext";
 
 const montserratHeading = Montserrat({
   subsets: ["latin"],
@@ -40,7 +41,7 @@ export default function RootLayout({
           montserratHeading.variable
         )}
       >
-        {children}
+        <AdminAuthProvider>{children}</AdminAuthProvider>
       </body>
     </html>
   );

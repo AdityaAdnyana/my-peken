@@ -40,15 +40,17 @@ export default function AdminHeader({
             <p className="text-xs text-mypeken-gray truncate">
               Dashboard / <strong className="text-mypeken-black font-semibold">{breadcrumb}</strong>
             </p>
-            <div className="relative">
-              <Search className="h-4 w-4 text-mypeken-gray absolute left-3 top-2.5" />
-              <Input
-                value={searchValue}
-                onChange={(e) => onSearchChange?.(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="pl-9 h-9 bg-white text-sm"
-              />
-            </div>
+            {onSearchChange && (
+              <div className="relative">
+                <Search className="h-4 w-4 text-mypeken-gray absolute left-3 top-2.5" />
+                <Input
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className="pl-9 h-9 border-mypeken-light-gray bg-white dark:bg-white text-sm"
+                />
+              </div>
+            )}
           </div>
         </div>
 
