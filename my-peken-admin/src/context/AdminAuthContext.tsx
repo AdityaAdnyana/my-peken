@@ -15,7 +15,7 @@ function subscribe(callback: () => void) {
 }
 
 function getSnapshot() {
-  return localStorage.getItem(STORAGE_KEY) || "";
+  return sessionStorage.getItem(STORAGE_KEY) || "";
 }
 
 function getServerSnapshot() {
@@ -39,12 +39,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const isLoggedIn = adminEmail.length > 0;
 
   const login = (email: string) => {
-    localStorage.setItem(STORAGE_KEY, email);
+    sessionStorage.setItem(STORAGE_KEY, email);
     window.dispatchEvent(new Event(AUTH_EVENT));
   };
 
   const logout = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     window.dispatchEvent(new Event(AUTH_EVENT));
   };
 
