@@ -2,21 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Database,
-  LayoutGrid,
-  LogOut,
-  Scale,
-  Store,
-  X,
-} from "lucide-react";
+import { Database, LayoutGrid, LogOut, Store, X } from "lucide-react";
 
 interface AdminSidebarProps {
   openMobile: boolean;
   onCloseMobile: () => void;
   adminEmail?: string;
   badgeKyc?: number;
-  badgeKonflik?: number;
   onLogout?: () => void;
 }
 
@@ -25,7 +17,6 @@ export default function AdminSidebar({
   onCloseMobile,
   adminEmail = "admin@mypeken.id",
   badgeKyc = 0,
-  badgeKonflik = 0,
   onLogout,
 }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -33,7 +24,6 @@ export default function AdminSidebar({
   const menuAdmin = [
     { label: "Dashboard", href: "/", icon: LayoutGrid, badge: 0 },
     { label: "Persetujuan Toko", href: "/verifikasi-toko", icon: Store, badge: badgeKyc },
-    { label: "Resolusi Konflik", href: "/resolusi-konflik", icon: Scale, badge: badgeKonflik },
     { label: "Master Data", href: "/master-data", icon: Database, badge: 0 },
   ];
 

@@ -19,7 +19,7 @@ export default function AdminHeader({
   adminEmail = "admin@mypeken.id",
   totalNotif = 0,
   searchValue = "",
-  searchPlaceholder = "Cari toko, pengguna, atau ID pesanan...",
+  searchPlaceholder = "Cari toko atau pengguna...",
   onSearchChange,
   onOpenMobile,
   onClickNotif,
