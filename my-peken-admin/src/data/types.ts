@@ -25,42 +25,6 @@ export interface PengajuanToko {
   alasanPenolakan?: string;
 }
 
-export type StatusKonflik =
-  | "menunggu_review"
-  | "menunggu_retur"
-  | "dana_ke_penjual"
-  | "dana_ke_pembeli";
-
-export interface FotoBukti {
-  nama: string;
-  ukuran: string;
-  keterangan: string;
-}
-
-export interface PesanMediasi {
-  id: string;
-  pengirim: "pembeli" | "penjual";
-  nama: string;
-  pesan: string;
-  waktu: string;
-}
-
-export interface KasusKonflik {
-  id: string;
-  noPesanan: string;
-  namaProduk: string;
-  pembeli: string;
-  toko: string;
-  totalEscrow: number;
-  alasanKomplain: string;
-  fotoBukti: FotoBukti[];
-  tanggalKomplain: string;
-  status: StatusKonflik;
-  resiRetur?: string;
-  catatanKeputusan?: string;
-  riwayatChat: PesanMediasi[];
-}
-
 export type StatusModerasi = "aktif" | "suspended_sementara" | "suspended_permanen";
 
 export type DurasiSuspend = "3 Hari" | "7 Hari" | "14 Hari" | "30 Hari";
@@ -70,6 +34,7 @@ export interface DataPengguna {
   nama: string;
   email: string;
   noWa: string;
+  kabupaten: WilayahSarbagita;
   punyaToko: boolean;
   tanggalGabung: string;
   status: StatusModerasi;
@@ -87,13 +52,4 @@ export interface DataToko {
   status: StatusModerasi;
   durasiSuspend?: string;
   alasanSuspend?: string;
-}
-
-export interface DataProduk {
-  id: string;
-  namaProduk: string;
-  namaToko: string;
-  kategori: string;
-  harga: number;
-  stok: number;
 }

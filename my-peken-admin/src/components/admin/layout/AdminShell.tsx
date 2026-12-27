@@ -2,20 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import NotifModal from "@/components/admin/common/NotifModal";
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { dataKycAwal } from "@/data/dataKyc";
 import AdminHeader from "./AdminHeader";
 import AdminSidebar from "./AdminSidebar";
+
+const defaultBadgeKyc = dataKycAwal.filter((item) => item.status === "menunggu").length;
 
 interface AdminShellProps {
   judul: string;
   deskripsi?: string;
   breadcrumb?: string;
   badgeKyc?: number;
-  badgeKonflik?: number;
   searchValue?: string;
   searchPlaceholder?: string;
   onSearchChange?: (value: string) => void;
-  onClickNotif?: () => void;
   children: React.ReactNode;
 }
 
@@ -23,17 +25,16 @@ export default function AdminShell({
   judul,
   deskripsi,
   breadcrumb = "Ringkasan",
-  badgeKyc = 0,
-  badgeKonflik = 0,
+  badgeKyc = defaultBadgeKyc,
   searchValue,
   searchPlaceholder,
   onSearchChange,
-  onClickNotif,
   children,
 }: AdminShellProps) {
   const router = useRouter();
   const { adminEmail, isLoggedIn, ready, logout } = useAdminAuth();
   const [openMobile, setOpenMobile] = useState(false);
+  const [notifTerbuka, setNotifTerbuka] = useState(false);
 
   useEffect(() => {
     if (ready && !isLoggedIn) {
@@ -61,7 +62,6 @@ export default function AdminShell({
         onCloseMobile={() => setOpenMobile(false)}
         adminEmail={adminEmail}
         badgeKyc={badgeKyc}
-        badgeKonflik={badgeKonflik}
         onLogout={handleLogout}
       />
 
@@ -69,12 +69,12 @@ export default function AdminShell({
         <AdminHeader
           breadcrumb={breadcrumb}
           adminEmail={adminEmail}
-          totalNotif={badgeKyc + badgeKonflik}
+          totalNotif={badgeKyc}
           searchValue={searchValue}
           searchPlaceholder={searchPlaceholder}
           onSearchChange={onSearchChange}
           onOpenMobile={() => setOpenMobile(true)}
-          onClickNotif={onClickNotif}
+          onClickNotif={() => setNotifTerbuka(true)}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-5">
@@ -87,6 +87,12 @@ export default function AdminShell({
           {children}
         </main>
       </div>
+
+      <NotifModal
+        terbuka={notifTerbuka}
+        onTutup={() => setNotifTerbuka(false)}
+        jumlahKyc={badgeKyc}
+      />
     </div>
   );
 }

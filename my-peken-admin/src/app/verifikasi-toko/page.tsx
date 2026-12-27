@@ -25,26 +25,31 @@ export default function VerifikasiTokoPage() {
   const [tolakToko, setTolakToko] = useState<PengajuanToko | null>(null);
   const [pesanNotif, setPesanNotif] = useState("");
 
-  const jumlahMenunggu = daftarKyc.filter((item) => item.status === "menunggu").length;
-  const jumlahDisetujui = daftarKyc.filter((item) => item.status === "disetujui").length;
-  const jumlahDitolak = daftarKyc.filter((item) => item.status === "ditolak").length;
+  const totalAntreanKyc = daftarKyc.filter((item) => item.status === "menunggu").length;
+  const teks = kataKunci.toLowerCase();
+
+  const kycTersaring = daftarKyc.filter((item) => {
+    const cocokWilayah = filterWilayah === "semua" || item.kabupaten === filterWilayah;
+    const cocokCari =
+      item.namaToko.toLowerCase().includes(teks) ||
+      item.pemilik.toLowerCase().includes(teks);
+    return cocokWilayah && cocokCari;
+  });
+
+  const jumlahMenunggu = kycTersaring.filter((item) => item.status === "menunggu").length;
+  const jumlahDisetujui = kycTersaring.filter((item) => item.status === "disetujui").length;
+  const jumlahDitolak = kycTersaring.filter((item) => item.status === "ditolak").length;
 
   const daftarTab: { value: "semua" | StatusKyc; label: string }[] = [
-    { value: "semua", label: `Semua (${daftarKyc.length})` },
+    { value: "semua", label: `Semua (${kycTersaring.length})` },
     { value: "menunggu", label: `Menunggu (${jumlahMenunggu})` },
     { value: "disetujui", label: `Disetujui (${jumlahDisetujui})` },
     { value: "ditolak", label: `Ditolak (${jumlahDitolak})` },
   ];
 
-  const hasilFilter = daftarKyc.filter((item) => {
-    const cocokStatus = filterStatus === "semua" || item.status === filterStatus;
-    const cocokWilayah = filterWilayah === "semua" || item.kabupaten === filterWilayah;
-    const teks = kataKunci.toLowerCase();
-    const cocokCari =
-      item.namaToko.toLowerCase().includes(teks) ||
-      item.pemilik.toLowerCase().includes(teks);
-    return cocokStatus && cocokWilayah && cocokCari;
-  });
+  const hasilFilter = kycTersaring.filter(
+    (item) => filterStatus === "semua" || item.status === filterStatus
+  );
 
   const handleSetujui = (id: string) => {
     const target = daftarKyc.find((item) => item.id === id);
@@ -82,7 +87,7 @@ export default function VerifikasiTokoPage() {
       judul="Persetujuan Toko Baru (KYC)"
       deskripsi="Tinjau profil toko, dokumen KTP, rekening bank, dan titik koordinat GPS area Sarbagita."
       breadcrumb="Persetujuan Toko"
-      badgeKyc={jumlahMenunggu}
+      badgeKyc={totalAntreanKyc}
       searchValue={kataKunci}
       searchPlaceholder="Cari nama toko atau pemilik..."
       onSearchChange={setKataKunci}
