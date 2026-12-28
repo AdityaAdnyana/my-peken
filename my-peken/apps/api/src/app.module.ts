@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { CategoriesModule } from './categories/categories.module.js';
+import { IntegrationsModule } from './integrations/integrations.module.js';
+import { LocationsModule } from './locations/locations.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductsModule } from './products/products.module.js';
+
+@Module({
+  imports: [
+    PrismaModule,
+    IntegrationsModule,
+    CategoriesModule,
+    LocationsModule,
+    ProductsModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
