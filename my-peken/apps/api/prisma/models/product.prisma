@@ -1,0 +1,94 @@
+model Product {
+  id                   String   @id @default(uuid())
+  storeId              String?  @map("store_id")
+  categoryId           String   @map("category_id")
+  title                String
+  slug                 String
+  description          String
+  brand                String?
+  sku                  String   @unique
+  hook                 String?
+  basePrice            Decimal  @map("base_price") @db.Decimal(14, 2)
+  discountPercentage   Decimal  @default(0) @map("discount_percentage") @db.Decimal(5, 2)
+  stock                Int      @default(0)
+  minimumOrderQuantity Int      @default(1) @map("minimum_order_quantity")
+  weightGrams          Int      @default(100) @map("weight_grams")
+  widthCm              Decimal? @map("width_cm") @db.Decimal(8, 2)
+  heightCm             Decimal? @map("height_cm") @db.Decimal(8, 2)
+  lengthCm             Decimal? @map("length_cm") @db.Decimal(8, 2)
+  warrantyInformation  String?  @map("warranty_information")
+  shippingInformation  String?  @map("shipping_information")
+  returnPolicy         String?  @map("return_policy")
+  thumbnailUrl         String   @map("thumbnail_url")
+  soldCount            Int      @default(0) @map("sold_count")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  store    Store?           @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   ProductImage[]
+  tags     ProductTag[]
+  variants ProductVariant[]
+
+  @@unique([storeId, slug])
+  @@index([categoryId])
+  @@index([storeId])
+  @@index([basePrice])
+  @@index([isActive, createdAt])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String   @map("product_id")
+  imageUrl  String   @map("image_url")
+  altText   String?  @map("alt_text")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  products ProductTag[]
+
+  @@map("tags")
+}
+
+model ProductTag {
+  productId String @map("product_id")
+  tagId     String @map("tag_id")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([productId, tagId])
+  @@map("product_tags")
+}
+
+model ProductVariant {
+  id          String   @id @default(uuid())
+  productId   String   @map("product_id")
+  sku         String   @unique
+  name        String
+  description String?
+  priceDelta  Decimal  @default(0) @map("price_delta") @db.Decimal(14, 2)
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, isActive])
+  @@map("product_variants")
+}
