@@ -4,10 +4,25 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { KycStatus } from '../generated/prisma/client.js';
+import { randomBytes } from 'node:crypto';
+import {
+  buildPaginatedResponse,
+  resolvePagination,
+} from '../common/utils/pagination.util.js';
+import { KycStatus, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateKycDto, SARBAGITA_CITIES } from './dto/create-kyc.dto.js';
-import { KYC_SELECT, mapKycSubmission } from './kyc.mapper.js';
+import type { CreateKycDto } from './dto/create-kyc.dto.js';
+import type { QueryKycDto } from './dto/query-kyc.dto.js';
+import type { RejectKycDto } from './dto/reject-kyc.dto.js';
+import {
+  buildApprovedStoreData,
+  buildCreateKycData,
+  buildKycWhere,
+  formatKycCounts,
+  KYC_SELECT,
+  mapKycSubmission,
+  slugifyStoreName,
+} from './kyc.mapper.js';
 import type { KycUploadedFiles } from './kyc-upload.config.js';
 
 @Injectable()
@@ -19,38 +34,34 @@ export class KycService {
     fallback: string | undefined,
     label: string,
   ): string {
-    if (file) {
-      return `/uploads/kyc/${file.filename}`;
-    }
+    if (file) return `/uploads/kyc/${file.filename}`;
     const clean = fallback?.trim();
-    if (clean) {
-      return clean;
-    }
+    if (clean) return clean;
     throw new BadRequestException(`${label} wajib diunggah.`);
   }
 
-  async submit(
-    userId: string,
-    dto: CreateKycDto,
-    files?: KycUploadedFiles,
-  ) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true },
-    });
+  private async resolveReviewerId(adminId?: string): Promise<string | null> {
+    if (!adminId) return null;
+    const admin = await this.prisma.user.findUnique({ where: { id: adminId }, select: { id: true } });
+    return admin ? admin.id : null;
+  }
 
-    if (!user) {
-      throw new NotFoundException('Pengguna tidak ditemukan.');
+  private ensurePending<T extends { status: KycStatus }>(kyc: T | null, id: string): T {
+    if (!kyc) throw new NotFoundException(`Pengajuan KYC dengan id ${id} tidak ditemukan.`);
+    if (kyc.status !== KycStatus.PENDING) {
+      throw new BadRequestException('Pengajuan KYC ini sudah diproses sebelumnya.');
     }
+    return kyc;
+  }
+
+  async submit(userId: string, dto: CreateKycDto, files?: KycUploadedFiles) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw new NotFoundException('Pengguna tidak ditemukan.');
 
     const activeKyc = await this.prisma.kycSubmission.findFirst({
-      where: {
-        userId,
-        status: { in: [KycStatus.PENDING, KycStatus.APPROVED] },
-      },
+      where: { userId, status: { in: [KycStatus.PENDING, KycStatus.APPROVED] } },
       select: { id: true, status: true },
     });
-
     if (activeKyc) {
       throw new ConflictException(
         activeKyc.status === KycStatus.APPROVED
@@ -59,46 +70,15 @@ export class KycService {
       );
     }
 
-    const logoUrl = this.resolveImageUrl(
-      files?.logoToko?.[0],
-      dto.logoUrl,
-      'Logo toko',
-    );
-    const ktpUrl = this.resolveImageUrl(
-      files?.fotoKtp?.[0],
-      dto.ktpUrl,
-      'Foto KTP',
-    );
-    const selfieKtpUrl = this.resolveImageUrl(
-      files?.selfieKtp?.[0],
-      dto.selfieKtpUrl,
-      'Foto selfie KTP',
-    );
-
+    const urls = {
+      logoUrl: this.resolveImageUrl(files?.logoToko?.[0], dto.logoUrl, 'Logo toko'),
+      ktpUrl: this.resolveImageUrl(files?.fotoKtp?.[0], dto.ktpUrl, 'Foto KTP'),
+      selfieKtpUrl: this.resolveImageUrl(files?.selfieKtp?.[0], dto.selfieKtpUrl, 'Foto selfie KTP'),
+    };
     const created = await this.prisma.kycSubmission.create({
-      data: {
-        userId,
-        storeName: dto.storeName.trim(),
-        phone: dto.phone.trim(),
-        description: dto.description.trim(),
-        nik: dto.nik.trim(),
-        bankName: dto.bankName.trim(),
-        bankAccountNumber: dto.bankAccountNumber.trim(),
-        bankAccountHolder: dto.bankAccountHolder.trim(),
-        province: dto.province?.trim() || 'Provinsi Bali',
-        city: dto.city,
-        address: dto.address.trim(),
-        latitude: dto.latitude ?? null,
-        longitude: dto.longitude ?? null,
-        isInSarbagita: SARBAGITA_CITIES.includes(dto.city),
-        logoUrl,
-        ktpUrl,
-        selfieKtpUrl,
-        status: KycStatus.PENDING,
-      },
+      data: buildCreateKycData(userId, dto, urls),
       select: KYC_SELECT,
     });
-
     return mapKycSubmission(created);
   }
 
@@ -108,10 +88,107 @@ export class KycService {
       orderBy: { createdAt: 'desc' },
       select: KYC_SELECT,
     });
+    return { submitted: Boolean(row), submission: row ? mapKycSubmission(row) : null };
+  }
+
+  async findAll(query: QueryKycDto) {
+    const { page, limit, skip, take } = resolvePagination(query);
+    const where = buildKycWhere(query, true);
+    const countWhere = buildKycWhere(query, false);
+
+    const [rows, total, grouped] = await Promise.all([
+      this.prisma.kycSubmission.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+        select: KYC_SELECT,
+      }),
+      this.prisma.kycSubmission.count({ where }),
+      this.prisma.kycSubmission.groupBy({
+        by: ['status'],
+        where: countWhere,
+        _count: { _all: true },
+      }),
+    ]);
 
     return {
-      submitted: Boolean(row),
-      submission: row ? mapKycSubmission(row) : null,
+      ...buildPaginatedResponse(rows.map(mapKycSubmission), total, page, limit),
+      counts: formatKycCounts(grouped),
     };
+  }
+
+  async findOne(id: string) {
+    const row = await this.prisma.kycSubmission.findUnique({
+      where: { id },
+      select: KYC_SELECT,
+    });
+    if (!row) {
+      throw new NotFoundException(`Pengajuan KYC dengan id ${id} tidak ditemukan.`);
+    }
+    return mapKycSubmission(row);
+  }
+
+  async approve(id: string, adminId?: string) {
+    const reviewedById = await this.resolveReviewerId(adminId);
+
+    return this.prisma.$transaction(async (tx) => {
+      const kyc = this.ensurePending(
+        await tx.kycSubmission.findUnique({ where: { id } }),
+        id,
+      );
+      const baseSlug = slugifyStoreName(kyc.storeName);
+      const existsSlug = await tx.store.findUnique({
+        where: { slug: baseSlug },
+        select: { id: true },
+      });
+      const slug = existsSlug
+        ? `${baseSlug}-${randomBytes(2).toString('hex')}`
+        : baseSlug;
+
+      const store = await tx.store.create({
+        data: buildApprovedStoreData(kyc, slug),
+      });
+      await tx.user.update({
+        where: { id: kyc.userId },
+        data: { role: UserRole.SELLER, city: kyc.city },
+      });
+
+      const updated = await tx.kycSubmission.update({
+        where: { id },
+        data: {
+          status: KycStatus.APPROVED,
+          storeId: store.id,
+          rejectionReason: null,
+          reviewedById,
+          reviewedAt: new Date(),
+        },
+        select: KYC_SELECT,
+      });
+      return mapKycSubmission(updated);
+    });
+  }
+
+  async reject(id: string, dto: RejectKycDto, adminId?: string) {
+    const reviewedById = await this.resolveReviewerId(adminId);
+    this.ensurePending(
+      await this.prisma.kycSubmission.findUnique({
+        where: { id },
+        select: { id: true, status: true },
+      }),
+      id,
+    );
+
+    const updated = await this.prisma.kycSubmission.update({
+      where: { id },
+      data: {
+        status: KycStatus.REJECTED,
+        rejectionReason: dto.reason.trim(),
+        reviewedById,
+        reviewedAt: new Date(),
+      },
+      select: KYC_SELECT,
+    });
+    return mapKycSubmission(updated);
   }
 }
