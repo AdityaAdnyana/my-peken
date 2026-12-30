@@ -2,11 +2,15 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ActorUserId } from '../common/decorators/actor-user-id.decorator.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { QueryProductsDto } from './dto/query-products.dto.js';
+import { ProductsSearchService } from './products-search.service.js';
 import { ProductsService } from './products.service.js';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly productsSearchService: ProductsSearchService,
+  ) {}
 
   @Post()
   create(@Body() dto: CreateProductDto) {
@@ -18,7 +22,7 @@ export class ProductsController {
     @Query() query: QueryProductsDto,
     @ActorUserId({ required: false }) userId?: string,
   ) {
-    return this.productsService.findAll(query, userId);
+    return this.productsSearchService.search(query, userId);
   }
 
   @Get('store/:storeSlug/:productSlug')
