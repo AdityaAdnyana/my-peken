@@ -1,26 +1,34 @@
 model Store {
-  id                  String   @id @default(uuid())
-  ownerId             String   @map("owner_id")
+  id                  String           @id @default(uuid())
+  ownerId             String           @map("owner_id")
   name                String
-  slug                String   @unique
+  slug                String           @unique
   badge               String?
   description         String?
-  processTimeEstimate String   @map("process_time_estimate")
-  originAddress       String   @map("origin_address")
+  logoUrl             String?          @map("logo_url")
+  processTimeEstimate String           @map("process_time_estimate")
+  originAddress       String           @map("origin_address")
   city                String
   province            String
-  latitude            Decimal  @db.Decimal(10, 7)
-  longitude           Decimal  @db.Decimal(10, 7)
-  storeBalance        Decimal  @default(0) @map("store_balance") @db.Decimal(14, 2)
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  latitude            Decimal          @db.Decimal(10, 7)
+  longitude           Decimal          @db.Decimal(10, 7)
+  storeBalance        Decimal          @default(0) @map("store_balance") @db.Decimal(14, 2)
+  isActive            Boolean          @default(true) @map("is_active")
+  status              ModerationStatus @default(ACTIVE)
+  suspendedUntil      DateTime?        @map("suspended_until")
+  suspendReason       String?          @map("suspend_reason")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
 
-  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  products Product[]
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  products      Product[]
+  kycSubmission KycSubmission?
 
   @@index([ownerId])
   @@index([latitude, longitude])
   @@index([isActive])
+  @@index([status])
+  @@index([city])
+  @@index([createdAt])
   @@map("stores")
 }
