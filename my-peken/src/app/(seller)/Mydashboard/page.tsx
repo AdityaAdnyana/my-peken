@@ -1,4 +1,11 @@
 import CardSeller from "@/components/seller/dashboard/cardSeller"
+import { Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardAction,
+  CardDescription,
+  CardContent,} from '@/components/ui/card';
 
 export default function dashboardSeller() {
     return (
@@ -19,11 +26,63 @@ export default function dashboardSeller() {
                         <p className="font-bold text-2xl">Penting Hari Ini</p>
                         <p className="text-xl"> Aktivitas Hari Ini</p>                       
                         <div className="flex flex-wrap bg-mypeken-white devide-4 ">
-                            <CardSeller title="Pesan Baru" notif="2" cHref="/Chat"/>
-                            <CardSeller title="Siap Dikirim" notif="1"/>
-                            <CardSeller title="Komplain Pesanan" />
-                            <CardSeller title="Chat Belum Dibaca" notif="1" cHref="/Chat"/>
-                            <CardSeller title="Diskusi Belum Dibaca" notif="0"/>
+                            
+                            <Card className="h-50 w-90 border-1 border-mypeken-grey m-1  shadow-lg divide-y-2 p-4">
+                                <CardHeader>
+                                    <CardTitle className="text-2xl"> Pesan baru</CardTitle>
+                                </CardHeader>
+                                <CardContent >
+                                    <CardDescription className="text-6xl p-6">
+                                        2
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card className="h-50 w-90 border-1 border-mypeken-grey m-1  shadow-lg divide-y-2 p-4">
+                                <CardHeader>
+                                    <CardTitle className="text-2xl">  Siap Kirim</CardTitle>
+                                </CardHeader>
+                                <CardContent >
+                                    <CardDescription className="text-6xl p-6">
+                                        1
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card className="h-50 w-90 border-1 border-mypeken-grey m-1  shadow-lg divide-y-2 p-4">
+                                <CardHeader>
+                                    <CardTitle className="text-2xl"> Komplain Pesanan</CardTitle>
+                                </CardHeader>
+                                <CardContent >
+                                    <CardDescription className="text-6xl p-6">
+                                        0
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+
+                            
+                            <Card className="h-50 w-90 border-1 border-mypeken-grey m-1  shadow-lg divide-y-2 p-4">
+                                <CardHeader>
+                                    <CardTitle className="text-2xl"> Chat Belum Dibaca</CardTitle>
+                                </CardHeader>
+                                <CardContent >
+                                    <CardDescription className="text-6xl p-6">
+                                        1
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+                            
+                            <Card className="h-50 w-90 border-1 border-mypeken-grey m-1  shadow-lg divide-y-2 p-4">
+                                <CardHeader>
+                                    <CardTitle className="text-2xl"> Diskusi Belum Dibaca</CardTitle>
+                                </CardHeader>
+                                <CardContent >
+                                    <CardDescription className="text-6xl p-6">
+                                        0
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+                            
                             
                                                         
        
