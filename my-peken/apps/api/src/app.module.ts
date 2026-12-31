@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminAuthModule } from './admin-auth/admin-auth.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CategoriesModule } from './categories/categories.module.js';
@@ -30,6 +31,7 @@ import { ProductsModule } from './products/products.module.js';
     ProductsModule,
     KycModule,
     MasterDataModule,
+    AdminAuthModule,
   ],
   controllers: [AppController],
   providers: [
