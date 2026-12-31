@@ -6,6 +6,7 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { LocationsModule } from './locations/locations.module.js';
+import { MasterDataModule } from './master-data/master-data.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 
@@ -18,6 +19,7 @@ import { ProductsModule } from './products/products.module.js';
     LocationsModule,
     ProductsModule,
     KycModule,
+    MasterDataModule,
   ],
   controllers: [AppController],
   providers: [AppService],
