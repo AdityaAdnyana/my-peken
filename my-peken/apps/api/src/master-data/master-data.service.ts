@@ -1,23 +1,9 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import {
-  buildPaginatedResponse,
-  resolvePagination,
-} from '../common/utils/pagination.util.js';
-import {
-  ModerationStatus,
-  Prisma,
-  UserRole,
-} from '../generated/prisma/client.js';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { buildPaginatedResponse, resolvePagination } from '../common/utils/pagination.util.js';
+import { ModerationStatus, Prisma, UserRole } from '../generated/prisma/client.js';
 import { formatKycCounts } from '../kyc/kyc.mapper.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type {
-  QueryMasterDataDto,
-  QueryUsersDto,
-} from './dto/query-master-data.dto.js';
+import type { QueryMasterDataDto, QueryUsersDto } from './dto/query-master-data.dto.js';
 import type { SuspendEntityDto } from './dto/suspend-entity.dto.js';
 import {
   buildStoreWhere,
@@ -36,6 +22,11 @@ const ACTIVE_MODERATION = {
   suspendReason: null,
 };
 
+const expiredWhere = () => ({
+  status: ModerationStatus.SUSPENDED_TEMPORARY,
+  suspendedUntil: { lte: new Date() },
+});
+
 @Injectable()
 export class MasterDataService {
   constructor(private readonly prisma: PrismaService) {}
@@ -45,6 +36,17 @@ export class MasterDataService {
       throw new NotFoundException(message);
     }
     throw error;
+  }
+
+  private async releaseExpiredUsers(): Promise<void> {
+    await this.prisma.user.updateMany({ where: expiredWhere(), data: ACTIVE_MODERATION });
+  }
+
+  private async releaseExpiredStores(): Promise<void> {
+    await this.prisma.store.updateMany({
+      where: expiredWhere(),
+      data: { ...ACTIVE_MODERATION, isActive: true },
+    });
   }
 
   private async ensureModerableUser(id: string) {
@@ -62,11 +64,7 @@ export class MasterDataService {
   private async updateUserModeration(id: string, data: Prisma.UserUpdateInput) {
     await this.ensureModerableUser(id);
     try {
-      const updated = await this.prisma.user.update({
-        where: { id },
-        data,
-        select: MASTER_USER_SELECT,
-      });
+      const updated = await this.prisma.user.update({ where: { id }, data, select: MASTER_USER_SELECT });
       return mapMasterUser(updated);
     } catch (error) {
       this.rethrowNotFound(error, `Pengguna dengan id ${id} tidak ditemukan.`);
@@ -75,11 +73,7 @@ export class MasterDataService {
 
   private async updateStoreModeration(id: string, data: Prisma.StoreUpdateInput) {
     try {
-      const updated = await this.prisma.store.update({
-        where: { id },
-        data,
-        select: MASTER_STORE_SELECT,
-      });
+      const updated = await this.prisma.store.update({ where: { id }, data, select: MASTER_STORE_SELECT });
       return mapMasterStore(updated);
     } catch (error) {
       this.rethrowNotFound(error, `Toko dengan id ${id} tidak ditemukan.`);
@@ -87,6 +81,7 @@ export class MasterDataService {
   }
 
   async getSummary() {
+    await Promise.all([this.releaseExpiredUsers(), this.releaseExpiredStores()]);
     const [kycGroups, userGroups, storeGroups] = await Promise.all([
       this.prisma.kycSubmission.groupBy({ by: ['status'], _count: { _all: true } }),
       this.prisma.user.groupBy({
@@ -104,18 +99,13 @@ export class MasterDataService {
   }
 
   async findUsers(query: QueryUsersDto) {
+    await this.releaseExpiredUsers();
     const { page, limit, skip, take } = resolvePagination(query);
     const where = buildUserWhere(query, true);
     const countWhere = buildUserWhere(query, false);
 
     const [rows, total, grouped] = await Promise.all([
-      this.prisma.user.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        select: MASTER_USER_SELECT,
-      }),
+      this.prisma.user.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, select: MASTER_USER_SELECT }),
       this.prisma.user.count({ where }),
       this.prisma.user.groupBy({ by: ['status'], where: countWhere, _count: { _all: true } }),
     ]);
@@ -127,18 +117,13 @@ export class MasterDataService {
   }
 
   async findStores(query: QueryMasterDataDto) {
+    await this.releaseExpiredStores();
     const { page, limit, skip, take } = resolvePagination(query);
     const where = buildStoreWhere(query, true);
     const countWhere = buildStoreWhere(query, false);
 
     const [rows, total, grouped] = await Promise.all([
-      this.prisma.store.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        select: MASTER_STORE_SELECT,
-      }),
+      this.prisma.store.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, select: MASTER_STORE_SELECT }),
       this.prisma.store.count({ where }),
       this.prisma.store.groupBy({ by: ['status'], where: countWhere, _count: { _all: true } }),
     ]);

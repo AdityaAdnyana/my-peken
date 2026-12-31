@@ -1,15 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import {
-  buildPaginatedResponse,
-  resolvePagination,
-} from '../common/utils/pagination.util.js';
-import { KycStatus, UserRole } from '../generated/prisma/client.js';
+import { buildPaginatedResponse, resolvePagination } from '../common/utils/pagination.util.js';
+import { KycStatus, ModerationStatus, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateKycDto } from './dto/create-kyc.dto.js';
 import type { QueryKycDto } from './dto/query-kyc.dto.js';
@@ -19,6 +17,7 @@ import {
   buildCreateKycData,
   buildKycWhere,
   formatKycCounts,
+  KYC_APPROVE_SELECT,
   KYC_SELECT,
   mapKycSubmission,
   slugifyStoreName,
@@ -40,12 +39,6 @@ export class KycService {
     throw new BadRequestException(`${label} wajib diunggah.`);
   }
 
-  private async resolveReviewerId(adminId?: string): Promise<string | null> {
-    if (!adminId) return null;
-    const admin = await this.prisma.user.findUnique({ where: { id: adminId }, select: { id: true } });
-    return admin ? admin.id : null;
-  }
-
   private ensurePending<T extends { status: KycStatus }>(kyc: T | null, id: string): T {
     if (!kyc) throw new NotFoundException(`Pengajuan KYC dengan id ${id} tidak ditemukan.`);
     if (kyc.status !== KycStatus.PENDING) {
@@ -55,13 +48,24 @@ export class KycService {
   }
 
   async submit(userId: string, dto: CreateKycDto, files?: KycUploadedFiles) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!user) throw new NotFoundException('Pengguna tidak ditemukan.');
+    const [user, activeKyc] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, status: true },
+      }),
+      this.prisma.kycSubmission.findFirst({
+        where: { userId, status: { in: [KycStatus.PENDING, KycStatus.APPROVED] } },
+        select: { id: true, status: true },
+      }),
+    ]);
 
-    const activeKyc = await this.prisma.kycSubmission.findFirst({
-      where: { userId, status: { in: [KycStatus.PENDING, KycStatus.APPROVED] } },
-      select: { id: true, status: true },
-    });
+    if (!user) throw new NotFoundException('Pengguna tidak ditemukan.');
+    if (user.role === UserRole.ADMIN) {
+      throw new BadRequestException('Akun admin tidak dapat mendaftar sebagai toko.');
+    }
+    if (user.status !== ModerationStatus.ACTIVE) {
+      throw new ForbiddenException('Akun Anda sedang disuspend dan tidak dapat mengajukan pendaftaran toko.');
+    }
     if (activeKyc) {
       throw new ConflictException(
         activeKyc.status === KycStatus.APPROVED
@@ -105,11 +109,7 @@ export class KycService {
         select: KYC_SELECT,
       }),
       this.prisma.kycSubmission.count({ where }),
-      this.prisma.kycSubmission.groupBy({
-        by: ['status'],
-        where: countWhere,
-        _count: { _all: true },
-      }),
+      this.prisma.kycSubmission.groupBy({ by: ['status'], where: countWhere, _count: { _all: true } }),
     ]);
 
     return {
@@ -119,40 +119,28 @@ export class KycService {
   }
 
   async findOne(id: string) {
-    const row = await this.prisma.kycSubmission.findUnique({
-      where: { id },
-      select: KYC_SELECT,
-    });
-    if (!row) {
-      throw new NotFoundException(`Pengajuan KYC dengan id ${id} tidak ditemukan.`);
-    }
+    const row = await this.prisma.kycSubmission.findUnique({ where: { id }, select: KYC_SELECT });
+    if (!row) throw new NotFoundException(`Pengajuan KYC dengan id ${id} tidak ditemukan.`);
     return mapKycSubmission(row);
   }
 
   async approve(id: string, adminId?: string) {
-    const reviewedById = await this.resolveReviewerId(adminId);
+    const reviewedById = adminId ?? null;
 
     return this.prisma.$transaction(async (tx) => {
       const kyc = this.ensurePending(
-        await tx.kycSubmission.findUnique({ where: { id } }),
+        await tx.kycSubmission.findUnique({ where: { id }, select: KYC_APPROVE_SELECT }),
         id,
       );
       const baseSlug = slugifyStoreName(kyc.storeName);
-      const existsSlug = await tx.store.findUnique({
-        where: { slug: baseSlug },
-        select: { id: true },
-      });
-      const slug = existsSlug
-        ? `${baseSlug}-${randomBytes(2).toString('hex')}`
-        : baseSlug;
+      const existsSlug = await tx.store.findUnique({ where: { slug: baseSlug }, select: { id: true } });
+      const slug = existsSlug ? `${baseSlug}-${randomBytes(2).toString('hex')}` : baseSlug;
 
       const store = await tx.store.create({
         data: buildApprovedStoreData(kyc, slug),
+        select: { id: true },
       });
-      await tx.user.update({
-        where: { id: kyc.userId },
-        data: { role: UserRole.SELLER, city: kyc.city },
-      });
+      await tx.user.update({ where: { id: kyc.userId }, data: { role: UserRole.SELLER, city: kyc.city } });
 
       const updated = await tx.kycSubmission.update({
         where: { id },
@@ -170,12 +158,9 @@ export class KycService {
   }
 
   async reject(id: string, dto: RejectKycDto, adminId?: string) {
-    const reviewedById = await this.resolveReviewerId(adminId);
+    const reviewedById = adminId ?? null;
     this.ensurePending(
-      await this.prisma.kycSubmission.findUnique({
-        where: { id },
-        select: { id: true, status: true },
-      }),
+      await this.prisma.kycSubmission.findUnique({ where: { id }, select: { id: true, status: true } }),
       id,
     );
 

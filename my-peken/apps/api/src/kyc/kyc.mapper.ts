@@ -2,7 +2,6 @@ import { toNumber } from '../common/utils/decimal.util.js';
 import {
   KycStatus,
   ModerationStatus,
-  type KycSubmission,
   type Prisma,
 } from '../generated/prisma/client.js';
 import {
@@ -10,6 +9,24 @@ import {
   type CreateKycDto,
 } from './dto/create-kyc.dto.js';
 import type { QueryKycDto } from './dto/query-kyc.dto.js';
+
+export const KYC_APPROVE_SELECT = {
+  id: true,
+  userId: true,
+  storeName: true,
+  description: true,
+  logoUrl: true,
+  address: true,
+  city: true,
+  province: true,
+  latitude: true,
+  longitude: true,
+  status: true,
+} satisfies Prisma.KycSubmissionSelect;
+
+export type KycApproveRow = Prisma.KycSubmissionGetPayload<{
+  select: typeof KYC_APPROVE_SELECT;
+}>;
 
 export const KYC_SELECT = {
   id: true,
@@ -106,7 +123,7 @@ export function buildCreateKycData(
 }
 
 export function buildApprovedStoreData(
-  kyc: KycSubmission,
+  kyc: KycApproveRow,
   slug: string,
 ): Prisma.StoreUncheckedCreateInput {
   return {
