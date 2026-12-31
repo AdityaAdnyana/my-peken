@@ -6,8 +6,10 @@ import {
   Param,
   Patch,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { AdminJwtGuard } from '../admin-auth/guards/admin-jwt.guard.js';
 import {
   QueryMasterDataDto,
   QueryUsersDto,
@@ -16,6 +18,8 @@ import { SuspendEntityDto } from './dto/suspend-entity.dto.js';
 import { MasterDataService } from './master-data.service.js';
 
 @ApiTags('Master Data')
+@ApiBearerAuth()
+@UseGuards(AdminJwtGuard)
 @Controller('master-data')
 export class MasterDataController {
   constructor(private readonly masterDataService: MasterDataService) {}

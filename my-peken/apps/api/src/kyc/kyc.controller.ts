@@ -7,15 +7,20 @@ import {
   Post,
   Query,
   UploadedFiles,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBearerAuth,
   ApiConsumes,
   ApiHeader,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedAdmin } from '../admin-auth/admin-auth.constants.js';
+import { CurrentAdmin } from '../admin-auth/decorators/current-admin.decorator.js';
+import { AdminJwtGuard } from '../admin-auth/guards/admin-jwt.guard.js';
 import { ActorUserId } from '../common/decorators/actor-user-id.decorator.js';
 import { CreateKycDto } from './dto/create-kyc.dto.js';
 import { QueryKycDto } from './dto/query-kyc.dto.js';
@@ -53,33 +58,41 @@ export class KycController {
   }
 
   @Get()
+  @UseGuards(AdminJwtGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Daftar pengajuan KYC dengan filter dan pagination' })
   findAll(@Query() query: QueryKycDto) {
     return this.kycService.findAll(query);
   }
 
   @Get(':id')
+  @UseGuards(AdminJwtGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Detail lengkap satu pengajuan KYC toko' })
   findOne(@Param('id') id: string) {
     return this.kycService.findOne(id);
   }
 
   @Patch(':id/approve')
+  @UseGuards(AdminJwtGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Setujui pengajuan KYC dan buat toko otomatis' })
   approve(
     @Param('id') id: string,
-    @ActorUserId({ required: false }) adminId?: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ) {
-    return this.kycService.approve(id, adminId);
+    return this.kycService.approve(id, admin.id);
   }
 
   @Patch(':id/reject')
+  @UseGuards(AdminJwtGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Tolak pengajuan KYC beserta alasan penolakan' })
   reject(
     @Param('id') id: string,
     @Body() dto: RejectKycDto,
-    @ActorUserId({ required: false }) adminId?: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ) {
-    return this.kycService.reject(id, dto, adminId);
+    return this.kycService.reject(id, dto, admin.id);
   }
 }
