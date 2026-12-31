@@ -47,25 +47,44 @@ export class KycService {
     return kyc;
   }
 
-  async submit(userId: string, dto: CreateKycDto, files?: KycUploadedFiles) {
-    const [user, activeKyc] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, role: true, status: true },
-      }),
-      this.prisma.kycSubmission.findFirst({
-        where: { userId, status: { in: [KycStatus.PENDING, KycStatus.APPROVED] } },
-        select: { id: true, status: true },
-      }),
-    ]);
-
+  private async ensureEligibleSeller(
+    user: { id: string; role: UserRole; status: ModerationStatus; suspendedUntil: Date | null } | null,
+  ): Promise<void> {
     if (!user) throw new NotFoundException('Pengguna tidak ditemukan.');
     if (user.role === UserRole.ADMIN) {
       throw new BadRequestException('Akun admin tidak dapat mendaftar sebagai toko.');
     }
-    if (user.status !== ModerationStatus.ACTIVE) {
-      throw new ForbiddenException('Akun Anda sedang disuspend dan tidak dapat mengajukan pendaftaran toko.');
+    if (user.status === ModerationStatus.ACTIVE) return;
+    const isExpired =
+      user.status === ModerationStatus.SUSPENDED_TEMPORARY &&
+      user.suspendedUntil &&
+      user.suspendedUntil <= new Date();
+    if (isExpired) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { status: ModerationStatus.ACTIVE, suspendedUntil: null, suspendReason: null },
+      });
+      return;
     }
+    throw new ForbiddenException('Akun Anda sedang disuspend dan tidak dapat mengajukan pendaftaran toko.');
+  }
+
+  async submit(userId: string, dto: CreateKycDto, files?: KycUploadedFiles) {
+    const [user, activeKyc] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true, status: true, suspendedUntil: true },
+      }),
+      this.prisma.kycSubmission.findFirst({
+        where: {
+          userId,
+          OR: [{ status: KycStatus.PENDING }, { status: KycStatus.APPROVED, storeId: { not: null } }],
+        },
+        select: { id: true, status: true },
+      }),
+    ]);
+
+    await this.ensureEligibleSeller(user);
     if (activeKyc) {
       throw new ConflictException(
         activeKyc.status === KycStatus.APPROVED
@@ -101,13 +120,7 @@ export class KycService {
     const countWhere = buildKycWhere(query, false);
 
     const [rows, total, grouped] = await Promise.all([
-      this.prisma.kycSubmission.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take,
-        select: KYC_SELECT,
-      }),
+      this.prisma.kycSubmission.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, select: KYC_SELECT }),
       this.prisma.kycSubmission.count({ where }),
       this.prisma.kycSubmission.groupBy({ by: ['status'], where: countWhere, _count: { _all: true } }),
     ]);
