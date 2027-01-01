@@ -10,14 +10,13 @@ import {
   MinLength,
 } from 'class-validator';
 
-export const SARBAGITA_CITIES = [
-  'Denpasar',
-  'Badung',
-  'Gianyar',
-  'Tabanan',
-] as const;
+import {
+  INDONESIA_PHONE_REGEX,
+  SARBAGITA_CITIES,
+  type SarbagitaCity,
+} from '../../common/utils/sarbagita.util.js';
 
-export type SarbagitaCity = (typeof SARBAGITA_CITIES)[number];
+export { SARBAGITA_CITIES, type SarbagitaCity };
 
 export class CreateKycDto {
   @ApiProperty({ example: 'Warung Sambal Bongkot Bu Komang' })
@@ -28,7 +27,7 @@ export class CreateKycDto {
 
   @ApiProperty({ example: '081238891201' })
   @IsString()
-  @Matches(/^(\+62|62|0)8[1-9][0-9]{7,11}$/, {
+  @Matches(INDONESIA_PHONE_REGEX, {
     message: 'Nomor telepon harus berupa nomor HP Indonesia yang valid.',
   })
   phone: string;

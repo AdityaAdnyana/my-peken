@@ -1,11 +1,13 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AddressesModule } from './addresses/addresses.module.js';
 import { AdminAuthModule } from './admin-auth/admin-auth.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { LoggerMiddleware } from './common/middleware/logger.middleware.js';
 import { IntegrationsModule } from './integrations/integrations.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { LocationsModule } from './locations/locations.module.js';
@@ -32,6 +34,7 @@ import { ProductsModule } from './products/products.module.js';
     KycModule,
     MasterDataModule,
     AdminAuthModule,
+    AddressesModule,
   ],
   controllers: [AppController],
   providers: [
@@ -42,4 +45,8 @@ import { ProductsModule } from './products/products.module.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(LoggerMiddleware).forRoutes('{*splat}');
+  }
+}
