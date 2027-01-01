@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import ModalBox from "@/components/admin/common/ModalBox";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DataPengguna, DataToko, DurasiSuspend } from "@/data/types";
+import { ApiError } from "@/lib/api";
 
 export type TargetSuspend =
   | { jenis: "pengguna"; data: DataPengguna }
@@ -19,8 +21,8 @@ interface SuspendModalProps {
     id: string,
     tipe: "suspended_sementara" | "suspended_permanen",
     durasi: string,
-    alasan: string
-  ) => void;
+    alasan: string,
+  ) => Promise<void>;
 }
 
 const pilihanDurasi: DurasiSuspend[] = ["3 Hari", "7 Hari", "14 Hari", "30 Hari"];
@@ -31,11 +33,12 @@ export default function SuspendModal({
   onKonfirmasi,
 }: SuspendModalProps) {
   const [tipe, setTipe] = useState<"suspended_sementara" | "suspended_permanen">(
-    "suspended_sementara"
+    "suspended_sementara",
   );
   const [durasi, setDurasi] = useState<DurasiSuspend>("7 Hari");
   const [alasan, setAlasan] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!target) return null;
 
@@ -47,19 +50,30 @@ export default function SuspendModal({
   };
 
   const handleTutup = () => {
+    if (submitting) return;
     resetForm();
     onTutup();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (alasan.trim().length < 5) {
+    const clean = alasan.trim();
+    if (clean.length < 5) {
       setError("Alasan suspend wajib diisi minimal 5 karakter.");
       return;
     }
-    const labelDurasi = tipe === "suspended_sementara" ? durasi : "Permanen";
-    onKonfirmasi(target.jenis, target.data.id, tipe, labelDurasi, alasan.trim());
-    resetForm();
+
+    setError("");
+    setSubmitting(true);
+    try {
+      const labelDurasi = tipe === "suspended_sementara" ? durasi : "Permanen";
+      await onKonfirmasi(target.jenis, target.data.id, tipe, labelDurasi, clean);
+      resetForm();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Gagal memproses suspend.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const isToko = target.jenis === "toko";
@@ -75,8 +89,7 @@ export default function SuspendModal({
         {isToko ? (
           <div className="rounded-lg bg-mypeken-cta/15 border border-mypeken-cta/40 p-3 text-xs text-amber-900">
             Etalase <strong>{target.data.namaToko}</strong> akan disembunyikan dan tidak dapat
-            menerima pesanan baru. Pesanan berjalan ({target.data.pesananBerjalan} pesanan) tetap
-            wajib diselesaikan atau dibatalkan, namun pemilik masih dapat login sebagai Pembeli.
+            menerima pesanan baru. Pemilik masih dapat login sebagai Pembeli.
           </div>
         ) : (
           <div className="rounded-lg bg-mypeken-highligh/10 border border-mypeken-highligh/30 p-3 text-xs text-mypeken-highligh">
@@ -90,6 +103,7 @@ export default function SuspendModal({
           <select
             id="jenis-suspend"
             value={tipe}
+            disabled={submitting}
             onChange={(e) =>
               setTipe(e.target.value as "suspended_sementara" | "suspended_permanen")
             }
@@ -106,6 +120,7 @@ export default function SuspendModal({
             <select
               id="durasi-suspend"
               value={durasi}
+              disabled={submitting}
               onChange={(e) => setDurasi(e.target.value as DurasiSuspend)}
               className="w-full h-9 rounded-lg border border-mypeken-light-gray bg-white px-3 text-sm text-mypeken-black outline-none focus:border-mypeken-brand"
             >
@@ -124,6 +139,7 @@ export default function SuspendModal({
             id="alasan-suspend"
             rows={3}
             value={alasan}
+            disabled={submitting}
             onChange={(e) => setAlasan(e.target.value)}
             placeholder="Tulis alasan pelanggaran syarat dan ketentuan..."
             className="border-mypeken-light-gray bg-white dark:bg-white"
@@ -135,6 +151,7 @@ export default function SuspendModal({
           <Button
             type="button"
             variant="outline"
+            disabled={submitting}
             onClick={handleTutup}
             className="bg-white border-mypeken-light-gray cursor-pointer"
           >
@@ -142,9 +159,11 @@ export default function SuspendModal({
           </Button>
           <Button
             type="submit"
+            disabled={submitting}
             className="bg-mypeken-highligh hover:bg-mypeken-highligh/90 text-white cursor-pointer"
           >
-            Konfirmasi Suspend
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {submitting ? "Memproses..." : "Konfirmasi Suspend"}
           </Button>
         </div>
       </form>
