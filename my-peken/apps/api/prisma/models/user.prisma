@@ -42,7 +42,7 @@ model User {
 model UserAddress {
   id             String   @id @default(uuid())
   userId         String   @map("user_id")
-  label          String
+  label          String?
   recipientName  String   @map("recipient_name")
   recipientPhone String   @map("recipient_phone")
   streetAddress  String   @map("street_address")
@@ -52,6 +52,7 @@ model UserAddress {
   postalCode     String   @map("postal_code")
   latitude       Decimal  @db.Decimal(10, 7)
   longitude      Decimal  @db.Decimal(10, 7)
+  courierNote    String?  @map("courier_note")
   isPrimary      Boolean  @default(false) @map("is_primary")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
@@ -59,5 +60,6 @@ model UserAddress {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isPrimary])
+  @@index([userId, createdAt])
   @@map("user_addresses")
 }
