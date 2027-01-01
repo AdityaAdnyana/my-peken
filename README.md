@@ -129,7 +129,7 @@ Proyek ini dikembangkan oleh kelompok beranggotakan 5 orang dengan total beban k
   - PIC: Farid Abdurrochman A
 - **FR-018 — Moderasi Akun Pengguna & Produk (Suspend/Hapus)**
   - Kategori: Fitur Admin
-  - PIC: I Putu Gde Aditya Stiti A
+  - PIC: I Gede Putu Artha Jaya Winangun
 - **FR-020 — Konfirmasi Penerimaan Pesanan & Pengajuan Komplain**
   - Kategori: Transaksi & Pembeli
   - PIC: I Gede Putu Artha Jaya Winangun

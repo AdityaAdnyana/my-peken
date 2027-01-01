@@ -1,0 +1,45 @@
+enum UserRole {
+  BUYER
+  SELLER
+
+  @@map("user_role")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  fullName     String   @map("full_name")
+  phone        String?
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(BUYER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  addresses UserAddress[]
+  stores    Store[]
+
+  @@map("users")
+}
+
+model UserAddress {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  label          String
+  recipientName  String   @map("recipient_name")
+  recipientPhone String   @map("recipient_phone")
+  streetAddress  String   @map("street_address")
+  district       String
+  city           String
+  province       String
+  postalCode     String   @map("postal_code")
+  latitude       Decimal  @db.Decimal(10, 7)
+  longitude      Decimal  @db.Decimal(10, 7)
+  isPrimary      Boolean  @default(false) @map("is_primary")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isPrimary])
+  @@map("user_addresses")
+}
