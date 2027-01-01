@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail } from "lucide-react";
+import { Loader2, Lock, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { ApiError } from "@/lib/api";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (ready && isLoggedIn) {
@@ -21,19 +23,32 @@ export default function AdminLoginPage() {
     }
   }, [ready, isLoggedIn, router]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
       setError("Email dan kata sandi wajib diisi.");
       return;
     }
-    if (email.trim() !== "admin@mypeken.id" || password !== "admin123") {
-      setError("Email atau kata sandi admin tidak sesuai.");
+    if (password.length < 6) {
+      setError("Kata sandi minimal 6 karakter.");
       return;
     }
+
     setError("");
-    login(email.trim());
-    router.replace("/");
+    setSubmitting(true);
+    try {
+      await login(cleanEmail, password);
+      router.replace("/");
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Gagal memproses login. Silakan coba lagi.";
+      setError(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -60,6 +75,7 @@ export default function AdminLoginPage() {
                 id="email"
                 type="email"
                 value={email}
+                disabled={submitting}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@mypeken.id"
                 className="pl-9 border-mypeken-light-gray bg-white dark:bg-white"
@@ -75,6 +91,7 @@ export default function AdminLoginPage() {
                 id="password"
                 type="password"
                 value={password}
+                disabled={submitting}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan kata sandi"
                 className="pl-9 border-mypeken-light-gray bg-white dark:bg-white"
@@ -90,9 +107,17 @@ export default function AdminLoginPage() {
 
           <Button
             type="submit"
-            className="w-full h-10 bg-mypeken-brand hover:bg-mypeken-brand/90 text-white font-semibold cursor-pointer"
+            disabled={submitting}
+            className="w-full h-10 bg-mypeken-brand hover:bg-mypeken-brand/90 text-white font-semibold cursor-pointer disabled:opacity-60"
           >
-            Masuk ke Panel Admin
+            {submitting ? (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Memverifikasi...
+              </span>
+            ) : (
+              "Masuk ke Panel Admin"
+            )}
           </Button>
         </form>
       </div>
