@@ -6,6 +6,7 @@ import { DataPengguna } from "@/data/types";
 interface TabelPenggunaProps {
   daftar: DataPengguna[];
   totalData: number;
+  busyId?: string;
   onSuspend: (pengguna: DataPengguna) => void;
   onAktifkan: (id: string) => void;
   onHapus: (pengguna: DataPengguna) => void;
@@ -14,6 +15,7 @@ interface TabelPenggunaProps {
 export default function TabelPengguna({
   daftar,
   totalData,
+  busyId = "",
   onSuspend,
   onAktifkan,
   onHapus,
@@ -59,6 +61,7 @@ export default function TabelPengguna({
                   <td className="px-4 py-3.5">
                     <TombolModerasi
                       status={item.status}
+                      busy={busyId === item.id}
                       onSuspend={() => onSuspend(item)}
                       onAktifkan={() => onAktifkan(item.id)}
                       onHapus={() => onHapus(item)}
