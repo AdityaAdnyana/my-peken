@@ -119,7 +119,10 @@ export async function apiRequest<T>(
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, "Gagal terhubung ke server API. Pastikan backend aktif.");
+    throw new ApiError(
+      0,
+      "Tidak dapat terhubung ke layanan. Silakan coba beberapa saat lagi.",
+    );
   }
 
   let payload: unknown = null;
@@ -136,7 +139,7 @@ export async function apiRequest<T>(
     const fallback =
       response.status === 429
         ? "Terlalu banyak percobaan. Coba lagi beberapa saat."
-        : `Permintaan gagal (status ${response.status}).`;
+        : "Permintaan gagal diproses. Silakan coba lagi.";
     throw new ApiError(response.status, parseErrorMessage(payload, fallback));
   }
 
