@@ -57,8 +57,8 @@ export function useFetchOptions(url: string, label: string) {
         if (!res.ok) {
           const msg =
             res.status === 404
-              ? `Data ${label} tidak ditemukan (404).`
-              : `Gagal memuat daftar ${label} (kode ${res.status}).`;
+              ? `Data ${label} tidak ditemukan.`
+              : `Gagal memuat daftar ${label}. Silakan coba lagi.`;
           throw new Error(msg);
         }
 
