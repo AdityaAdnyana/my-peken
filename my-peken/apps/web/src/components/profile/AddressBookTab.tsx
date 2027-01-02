@@ -181,7 +181,7 @@ export function AddressBookTab({
         <Button
           type="button"
           onClick={openCreateModal}
-          className="h-10 shrink-0 gap-1.5 bg-mypeken-cta px-4 text-sm font-semibold text-neutral-900 hover:bg-mypeken-cta/90"
+          className="h-10 shrink-0 gap-1.5 bg-mypeken-cta px-4 text-sm font-semibold text-mypeken-white hover:bg-mypeken-cta/90"
         >
           <Plus className="size-4" aria-hidden="true" />
           Tambah Alamat
@@ -245,7 +245,7 @@ export function AddressBookTab({
             <Button
               type="button"
               onClick={openCreateModal}
-              className="gap-1.5 bg-mypeken-cta px-4 text-xs font-semibold text-neutral-900 hover:bg-mypeken-cta/90"
+              className="gap-1.5 bg-mypeken-cta px-4 text-xs font-semibold text-mypeken-white hover:bg-mypeken-cta/90"
             >
               <Plus className="size-4" aria-hidden="true" />
               Tambah Alamat Pertama

@@ -382,7 +382,7 @@ export function AddressFormModal({
             <Button
               type="submit"
               disabled={submitting}
-              className="gap-2 bg-mypeken-cta px-5 text-xs font-semibold text-neutral-900 hover:bg-mypeken-cta/90 sm:text-sm"
+              className="gap-2 bg-mypeken-cta px-5 text-xs font-semibold text-mypeken-white hover:bg-mypeken-cta/90 sm:text-sm"
             >
               {submitting && <Spinner />}
               {submitting
