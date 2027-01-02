@@ -2,10 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import useSWR from "swr";
+import { MapPin, Plus } from "lucide-react";
 import { CartItemCard } from "./CartItemCard";
+import { CheckoutAddressPickerModal } from "./CheckoutAddressPickerModal";
+import { AddressFormModal } from "../profile/AddressFormModal";
+import { ErrorRetryState } from "../profile/ErrorRetryState";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
 import { useCart } from "../../context/cart-context";
 import { useRequireAuth } from "../../hooks/use-require-auth";
+import {
+  addressesSwrKey,
+  fetchMyAddresses,
+  formatFullAddress,
+  type UserAddress,
+} from "../../services/address.service";
 import { formatRupiah } from "../utils/priceUtils";
 
 const COURIERS = [
@@ -25,6 +38,24 @@ export function CheckoutContent() {
   const { items, hydrated, totalPrice } = useCart();
   const [courier, setCourier] = useState("jne");
   const [payment, setPayment] = useState("bca");
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+
+  const {
+    data: addresses = [],
+    error: addressError,
+    isLoading: addressesLoading,
+    mutate: mutateAddresses,
+  } = useSWR<UserAddress[]>(
+    ready ? addressesSwrKey("") : null,
+    () => fetchMyAddresses(),
+  );
+
+  const activeAddress =
+    addresses.find((item) => item.id === selectedAddressId) ??
+    addresses.find((item) => item.isPrimary) ??
+    null;
 
   if (!ready || !hydrated) {
     return <p className="p-3 text-sm text-mypeken-gray">Memuat checkout...</p>;
@@ -41,32 +72,108 @@ export function CheckoutContent() {
     );
   }
 
+  async function handleAddressCreated(saved: UserAddress) {
+    setFormOpen(false);
+    setSelectedAddressId(saved.id);
+    await mutateAddresses();
+  }
+
   return (
     <div>
       <h1 className="p-3 text-2xl font-bold text-mypeken-black">Checkout</h1>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        {/* KIRI: alamat, produk, kurir */}
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <div className="flex items-start justify-between gap-4 rounded-xl border border-mypeken-light-gray bg-white p-5 shadow-sm">
-            <div>
-              <p className="mb-2 flex items-center gap-1 text-xs font-bold tracking-wide text-mypeken-gray uppercase">
-                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                Alamat Pengiriman
-              </p>
-              <p className="text-sm font-bold text-mypeken-black">Kost • Chandra</p>
-              <p className="mt-1 max-w-xl text-xs leading-relaxed text-mypeken-gray">
-                Jalan Wonokromo Tengah V no. 14
-              </p>
+          <div className="rounded-xl border border-mypeken-light-gray bg-white p-5 shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="mb-2 flex items-center gap-1 text-xs font-bold tracking-wide text-mypeken-gray uppercase">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  Alamat Pengiriman
+                </p>
+
+                {addressesLoading ? (
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-3 w-full max-w-md" />
+                  </div>
+                ) : addressError ? (
+                  <ErrorRetryState
+                    compact
+                    message="Gagal memuat alamat pengiriman."
+                    onRetry={() => void mutateAddresses()}
+                  />
+                ) : !activeAddress ? (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-mypeken-gray">
+                      Anda belum memiliki alamat pengiriman tersimpan.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setFormOpen(true)}
+                        className="gap-1.5 bg-mypeken-cta px-3.5 text-xs font-semibold text-mypeken-white hover:bg-mypeken-cta/90"
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        Tambah Alamat Pengiriman
+                      </Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        nativeButton={false}
+                        render={<Link href="/profile?tab=addresses" />}
+                        className="h-auto p-0 text-xs font-semibold text-mypeken-brand"
+                      >
+                        Buka Buku Alamat
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-mypeken-black">
+                        {activeAddress.label ? (
+                          <>
+                            {activeAddress.label} &middot; {activeAddress.recipientName}
+                          </>
+                        ) : (
+                          activeAddress.recipientName
+                        )}
+                      </p>
+                      {activeAddress.isPrimary && (
+                        <Badge className="rounded-md bg-mypeken-brand text-[10px] font-semibold text-white">
+                          Utama
+                        </Badge>
+                      )}
+                      <span className="text-xs text-mypeken-gray">
+                        {activeAddress.recipientPhone}
+                      </span>
+                    </div>
+                    <p className="max-w-xl text-xs leading-relaxed text-mypeken-gray">
+                      {formatFullAddress(activeAddress)}
+                    </p>
+                    {activeAddress.courierNote && (
+                      <p className="text-[11px] text-mypeken-gray">
+                        Patokan: {activeAddress.courierNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {activeAddress && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPickerOpen(true)}
+                  className="shrink-0 border-mypeken-brand bg-white px-3 text-xs font-bold text-mypeken-brand hover:bg-emerald-50 hover:text-mypeken-brand dark:border-mypeken-brand dark:bg-white dark:hover:bg-emerald-50"
+                >
+                  Pilih Alamat Lain
+                </Button>
+              )}
             </div>
-            {/* Halaman ubah alamat belum ada */}
-            <button
-              type="button"
-              disabled
-              className="shrink-0 cursor-not-allowed rounded-lg border border-mypeken-light-gray px-3 py-1.5 text-xs font-bold text-mypeken-gray opacity-60"
-            >
-              Ganti
-            </button>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -95,7 +202,6 @@ export function CheckoutContent() {
           </div>
         </div>
 
-        {/* KANAN: pembayaran */}
         <aside className="sticky top-6 flex flex-col gap-4 rounded-xl border border-mypeken-light-gray bg-white p-5 shadow-sm">
           <h2 className="border-b border-mypeken-light-gray pb-2 text-sm font-bold text-mypeken-black">
             Metode Pembayaran
@@ -125,7 +231,6 @@ export function CheckoutContent() {
               </span>
             </div>
 
-            {/* Tombol ini sengaja belum ada logika (milik tim pembayaran) */}
             <button
               type="button"
               className="w-full cursor-pointer rounded-xl bg-mypeken-brand py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-mypeken-brand/90"
@@ -142,6 +247,33 @@ export function CheckoutContent() {
           </Link>
         </aside>
       </div>
+
+      {pickerOpen && (
+        <CheckoutAddressPickerModal
+          addresses={addresses}
+          selectedId={activeAddress?.id ?? null}
+          onSelect={(address) => {
+            setSelectedAddressId(address.id);
+            setPickerOpen(false);
+          }}
+          onAddNew={() => {
+            setPickerOpen(false);
+            setFormOpen(true);
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+
+      {formOpen && (
+        <AddressFormModal
+          key="checkout-new-address"
+          hasAnyAddress={addresses.length > 0}
+          onClose={() => setFormOpen(false)}
+          onSaved={(saved) => {
+            void handleAddressCreated(saved);
+          }}
+        />
+      )}
     </div>
   );
 }
