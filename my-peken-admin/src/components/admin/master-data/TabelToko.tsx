@@ -6,6 +6,7 @@ import { DataToko } from "@/data/types";
 interface TabelTokoProps {
   daftar: DataToko[];
   totalData: number;
+  busyId?: string;
   onSuspend: (toko: DataToko) => void;
   onAktifkan: (id: string) => void;
   onHapus: (toko: DataToko) => void;
@@ -14,6 +15,7 @@ interface TabelTokoProps {
 export default function TabelToko({
   daftar,
   totalData,
+  busyId = "",
   onSuspend,
   onAktifkan,
   onHapus,
@@ -57,6 +59,7 @@ export default function TabelToko({
                   <td className="px-4 py-3.5">
                     <TombolModerasi
                       status={item.status}
+                      busy={busyId === item.id}
                       onSuspend={() => onSuspend(item)}
                       onAktifkan={() => onAktifkan(item.id)}
                       onHapus={() => onHapus(item)}

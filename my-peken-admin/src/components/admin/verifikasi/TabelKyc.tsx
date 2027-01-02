@@ -8,6 +8,7 @@ import { PengajuanToko } from "@/data/types";
 interface TabelKycProps {
   daftar: PengajuanToko[];
   totalData: number;
+  busyId?: string;
   onSetujui: (id: string) => void;
   onDetail?: (toko: PengajuanToko) => void;
   onTolak?: (toko: PengajuanToko) => void;
@@ -16,6 +17,7 @@ interface TabelKycProps {
 export default function TabelKyc({
   daftar,
   totalData,
+  busyId = "",
   onSetujui,
   onDetail,
   onTolak,
@@ -45,6 +47,7 @@ export default function TabelKyc({
               daftar.map((item) => {
                 const rekeningCocok =
                   item.pemilik.toLowerCase() === item.namaRekening.toLowerCase();
+                const isBusy = busyId === item.id;
                 return (
                   <tr key={item.id} className="hover:bg-off-white/70">
                     <td className="px-4 py-3.5">
@@ -107,15 +110,17 @@ export default function TabelKyc({
                           <>
                             <Button
                               size="sm"
+                              disabled={isBusy}
                               onClick={() => onSetujui(item.id)}
                               className="bg-mypeken-brand hover:bg-mypeken-brand/90 text-white cursor-pointer"
                             >
-                              Setujui
+                              {isBusy ? "Proses..." : "Setujui"}
                             </Button>
                             {onTolak && (
                               <Button
                                 size="sm"
                                 variant="outline"
+                                disabled={isBusy}
                                 onClick={() => onTolak(item)}
                                 className="bg-white border-mypeken-highligh text-mypeken-highligh hover:bg-mypeken-highligh/10 cursor-pointer"
                               >

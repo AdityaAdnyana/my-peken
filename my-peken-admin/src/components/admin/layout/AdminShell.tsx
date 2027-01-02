@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import NotifModal from "@/components/admin/common/NotifModal";
 import { useAdminAuth } from "@/context/AdminAuthContext";
-import { dataKycAwal } from "@/data/dataKyc";
+import { fetchDashboardSummary } from "@/lib/admin-api";
 import AdminHeader from "./AdminHeader";
 import AdminSidebar from "./AdminSidebar";
-
-const defaultBadgeKyc = dataKycAwal.filter((item) => item.status === "menunggu").length;
 
 interface AdminShellProps {
   judul: string;
@@ -25,7 +23,7 @@ export default function AdminShell({
   judul,
   deskripsi,
   breadcrumb = "Ringkasan",
-  badgeKyc = defaultBadgeKyc,
+  badgeKyc,
   searchValue,
   searchPlaceholder,
   onSearchChange,
@@ -35,12 +33,26 @@ export default function AdminShell({
   const { adminEmail, isLoggedIn, ready, logout } = useAdminAuth();
   const [openMobile, setOpenMobile] = useState(false);
   const [notifTerbuka, setNotifTerbuka] = useState(false);
+  const [fetchedBadge, setFetchedBadge] = useState(0);
 
   useEffect(() => {
     if (ready && !isLoggedIn) {
       router.replace("/login");
     }
   }, [ready, isLoggedIn, router]);
+
+  useEffect(() => {
+    if (!ready || !isLoggedIn || badgeKyc !== undefined) return;
+    let active = true;
+    fetchDashboardSummary()
+      .then((res) => {
+        if (active) setFetchedBadge(res.kyc.pending);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ready, isLoggedIn, badgeKyc]);
 
   const handleLogout = () => {
     logout();
@@ -55,13 +67,15 @@ export default function AdminShell({
     );
   }
 
+  const activeBadge = badgeKyc ?? fetchedBadge;
+
   return (
     <div className="min-h-screen flex bg-off-white">
       <AdminSidebar
         openMobile={openMobile}
         onCloseMobile={() => setOpenMobile(false)}
         adminEmail={adminEmail}
-        badgeKyc={badgeKyc}
+        badgeKyc={activeBadge}
         onLogout={handleLogout}
       />
 
@@ -69,7 +83,7 @@ export default function AdminShell({
         <AdminHeader
           breadcrumb={breadcrumb}
           adminEmail={adminEmail}
-          totalNotif={badgeKyc}
+          totalNotif={activeBadge}
           searchValue={searchValue}
           searchPlaceholder={searchPlaceholder}
           onSearchChange={onSearchChange}
@@ -91,7 +105,7 @@ export default function AdminShell({
       <NotifModal
         terbuka={notifTerbuka}
         onTutup={() => setNotifTerbuka(false)}
-        jumlahKyc={badgeKyc}
+        jumlahKyc={activeBadge}
       />
     </div>
   );

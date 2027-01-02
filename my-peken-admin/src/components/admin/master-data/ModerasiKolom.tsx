@@ -29,6 +29,7 @@ export function StatusModerasiBadge({ status, durasi }: StatusModerasiBadgeProps
 
 interface TombolModerasiProps {
   status: StatusModerasi;
+  busy?: boolean;
   onSuspend: () => void;
   onAktifkan: () => void;
   onHapus: () => void;
@@ -36,6 +37,7 @@ interface TombolModerasiProps {
 
 export function TombolModerasi({
   status,
+  busy = false,
   onSuspend,
   onAktifkan,
   onHapus,
@@ -46,6 +48,7 @@ export function TombolModerasi({
         <Button
           size="sm"
           variant="outline"
+          disabled={busy}
           onClick={onSuspend}
           className="bg-white border-mypeken-cta text-amber-800 hover:bg-mypeken-cta/15 cursor-pointer"
         >
@@ -55,15 +58,17 @@ export function TombolModerasi({
         <Button
           size="sm"
           variant="outline"
+          disabled={busy}
           onClick={onAktifkan}
           className="bg-white border-mypeken-brand text-mypeken-brand hover:bg-mypeken-brand/10 cursor-pointer"
         >
-          Aktifkan
+          {busy ? "Proses..." : "Aktifkan"}
         </Button>
       )}
       <Button
         size="sm"
         variant="outline"
+        disabled={busy}
         onClick={onHapus}
         className="bg-white border-mypeken-highligh text-mypeken-highligh hover:bg-mypeken-highligh/10 cursor-pointer"
       >

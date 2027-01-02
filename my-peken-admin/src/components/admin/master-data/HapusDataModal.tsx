@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import ModalBox from "@/components/admin/common/ModalBox";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ApiError } from "@/lib/api";
 
 export interface TargetHapus {
   jenis: "pengguna" | "toko";
@@ -15,7 +17,7 @@ export interface TargetHapus {
 interface HapusDataModalProps {
   target: TargetHapus | null;
   onTutup: () => void;
-  onKonfirmasi: (jenis: "pengguna" | "toko", id: string) => void;
+  onKonfirmasi: (jenis: "pengguna" | "toko", id: string) => Promise<void>;
 }
 
 export default function HapusDataModal({
@@ -25,6 +27,7 @@ export default function HapusDataModal({
 }: HapusDataModalProps) {
   const [alasan, setAlasan] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!target) return null;
 
@@ -36,18 +39,28 @@ export default function HapusDataModal({
   };
 
   const handleTutup = () => {
+    if (submitting) return;
     resetForm();
     onTutup();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (alasan.trim().length < 5) {
       setError("Alasan penghapusan wajib diisi minimal 5 karakter.");
       return;
     }
-    onKonfirmasi(target.jenis, target.id);
-    resetForm();
+
+    setError("");
+    setSubmitting(true);
+    try {
+      await onKonfirmasi(target.jenis, target.id);
+      resetForm();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Gagal menghapus data.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -69,6 +82,7 @@ export default function HapusDataModal({
             id="alasan-hapus"
             rows={3}
             value={alasan}
+            disabled={submitting}
             onChange={(e) => setAlasan(e.target.value)}
             placeholder="Tulis alasan penghapusan data..."
             className="border-mypeken-light-gray bg-white dark:bg-white"
@@ -80,6 +94,7 @@ export default function HapusDataModal({
           <Button
             type="button"
             variant="outline"
+            disabled={submitting}
             onClick={handleTutup}
             className="bg-white border-mypeken-light-gray cursor-pointer"
           >
@@ -87,9 +102,11 @@ export default function HapusDataModal({
           </Button>
           <Button
             type="submit"
+            disabled={submitting}
             className="bg-mypeken-highligh hover:bg-mypeken-highligh/90 text-white cursor-pointer"
           >
-            Hapus {label}
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {submitting ? "Menghapus..." : `Hapus ${label}`}
           </Button>
         </div>
       </form>
